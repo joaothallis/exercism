@@ -1,0 +1,38 @@
+name: Merge Exercism solutions
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  merge:
+    name: Merge solution into main
+    if: >-
+      github.event.pull_request.user.login == 'exercism-solutions-syncer[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'exercism-sync/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PULL_REQUEST: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+    steps:
+      - name: Check that only solutions changed
+        run: |
+          changed_files=$(gh api --paginate "$PULL_REQUEST/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          files_outside_solutions=$(grep --invert-match '^solutions/' <<< "$changed_files" || true)
+          if [[ -n "$files_outside_solutions" ]]; then
+            echo "::error::Not merging because files outside solutions/ changed"
+            echo "$files_outside_solutions"
+            exit 1
+          fi
+
+      - name: Merge the checked commit
+        env:
+          CHECKED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --method PUT "$PULL_REQUEST/merge" \
+            --raw-field merge_method=merge \
+            --raw-field sha="$CHECKED_COMMIT"
