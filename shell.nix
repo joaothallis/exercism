@@ -4,9 +4,9 @@
 pkgs.mkShell {
   nativeBuildInputs = with pkgs.buildPackages; [
     exercism
-    erlang
+    beamPackages.erlang
     rebar3
-    elixir
+    beamPackages.elixir
     go
     gotools
   ];
